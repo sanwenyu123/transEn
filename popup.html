@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="UTF-8">
+    <title>TransEn - 网页翻译</title>
+    <link rel="stylesheet" href="popup.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <script src="config.js"></script>
+    <script src="api.js"></script>
+</head>
+
+<body>
+    <div class="container">
+        <!-- Auth View -->
+        <div id="authView" class="view hidden">
+            <header>
+                <div class="logo">
+                    <button id="backToMain" class="btn-icon" title="返回">⬅️</button>
+                    <h1>账户登录</h1>
+                </div>
+            </header>
+            <div class="auth-box">
+                <h2 id="authTitle">欢迎回来</h2>
+                <div class="input-group">
+                    <input type="text" id="emailInput" placeholder="用户名">
+                </div>
+                <div class="input-group">
+                    <input type="password" id="passwordInput" placeholder="密码">
+                </div>
+                <button id="authBtn" class="btn-primary">登录</button>
+                <p class="auth-switch">没有账号？<span id="switchToSignUp">立即注册</span></p>
+            </div>
+        </div>
+
+        <!-- Main View -->
+        <div id="mainView" class="view">
+            <header>
+                <div class="logo">
+                    <span class="logo-icon">🌍</span>
+                    <h1>TransEn</h1>
+                </div>
+                <div class="user-profile hidden" id="userProfile">
+                    <span id="userEmail" class="email-text"></span>
+                    <button id="logoutBtn" class="btn-icon" title="退出登录">🚪</button>
+                </div>
+            </header>
+
+            <div class="tabs">
+                <button class="tab-btn active" data-tab="settings">设置</button>
+                <button class="tab-btn" data-tab="collection">我的收藏</button>
+            </div>
+
+            <div id="settingsTab" class="tab-content">
+                <div class="control-group">
+                    <div class="control-info">
+                        <label>一键翻译</label>
+                        <p>将整个网页翻译成英文</p>
+                    </div>
+                    <label class="switch">
+                        <input type="checkbox" id="translateToggle">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+
+                <div class="control-group">
+                    <div class="control-info">
+                        <label>保留原文</label>
+                        <p>显示中英双语对照</p>
+                    </div>
+                    <label class="switch">
+                        <input type="checkbox" id="bilingualToggle">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+
+                <div class="divider"></div>
+
+                <div class="control-group">
+                    <div class="control-info">
+                        <label>为此网站开启翻译</label>
+                        <p id="currentDomain">加载中...</p>
+                    </div>
+                    <label class="switch">
+                        <input type="checkbox" id="includeToggle">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+            </div>
+
+            <div id="collectionTab" class="tab-content hidden">
+                <div id="collectionList" class="collection-list">
+                    <p class="empty-msg">暂无收藏内容</p>
+                </div>
+            </div>
+
+            <div id="authPrompt" class="auth-prompt">
+                <span>✨ 如需高级功能（如单词收藏），请登录</span>
+                <button id="goToLogin" class="btn-text">立即登录</button>
+            </div>
+
+            <div class="status-bar">
+                <span id="statusMsg">准备就绪</span>
+            </div>
+        </div>
+
+    </div>
+    <script src="popup.js"></script>
+</body>
+
+</html>
