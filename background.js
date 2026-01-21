@@ -265,19 +265,29 @@ async function translateBatchParallel(texts) {
         const promises = texts.map(text => translateSingleGoogle(text));
         return Promise.all(promises);
     } catch (error) {
-        console.warn('Google batch failed:', error);
         return texts;
     }
 }
 
 async function translateSingleGoogle(text) {
     try {
+        // Check cache first
+        const cached = await cacheManager.getCache('translation', text);
+        if (cached && typeof cached === 'string') return cached;
+        if (cached && cached.translation) return cached.translation;
+
         const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=en&dt=t&q=${encodeURIComponent(text)}`;
         const response = await fetch(url);
         if (!response.ok) return text;
+
         const data = await response.json();
         if (data && data[0]) {
-            return data[0].map(item => item[0]).filter(t => t).join('');
+            const translated = data[0].map(item => item[0]).filter(t => t).join('');
+            // Save to cache
+            if (translated && translated !== text) {
+                await cacheManager.setCache('translation', text, translated);
+            }
+            return translated;
         }
         return text;
     } catch (error) {

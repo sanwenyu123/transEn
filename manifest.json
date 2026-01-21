@@ -9,6 +9,14 @@
     "storage",
     "contextMenus"
   ],
+  "host_permissions": [
+    "https://translate.googleapis.com/*",
+    "https://fanyi-api.baidu.com/*",
+    "https://dict.youdao.com/*",
+    "https://api.dictionaryapi.dev/*",
+    "https://translate.google.com/*",
+    "http://localhost:8080/*"
+  ],
   "action": {
     "default_popup": "popup.html",
     "default_icon": {
@@ -30,7 +38,8 @@
       ],
       "css": [
         "content.css"
-      ]
+      ],
+      "all_frames": true
     }
   ],
   "icons": {

@@ -192,12 +192,31 @@ document.addEventListener('DOMContentLoaded', async () => {
                 updateStatus(translateToggle.checked, isIncluded);
 
                 translateToggle.onchange = () => {
-                    chrome.storage.local.set({ translateEnabled: translateToggle.checked });
+                    chrome.storage.local.set({ translateEnabled: translateToggle.checked }, () => {
+                        chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+                            if (tabs[0]) {
+                                chrome.tabs.sendMessage(tabs[0].id, {
+                                    action: 'toggleTranslation',
+                                    enabled: translateToggle.checked,
+                                    bilingual: bilingualToggle.checked
+                                });
+                            }
+                        });
+                    });
                     updateStatus(translateToggle.checked, includeToggle.checked);
                 };
 
                 bilingualToggle.onchange = () => {
-                    chrome.storage.local.set({ bilingualEnabled: bilingualToggle.checked });
+                    chrome.storage.local.set({ bilingualEnabled: bilingualToggle.checked }, () => {
+                        chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+                            if (tabs[0]) {
+                                chrome.tabs.sendMessage(tabs[0].id, {
+                                    action: 'updateBilingualMode',
+                                    bilingual: bilingualToggle.checked
+                                });
+                            }
+                        });
+                    });
                 };
 
                 includeToggle.onchange = () => {
@@ -208,7 +227,17 @@ document.addEventListener('DOMContentLoaded', async () => {
                         } else {
                             if (!list.includes(baseDomain)) list.push(baseDomain);
                         }
-                        chrome.storage.local.set({ disabledDomains: list });
+                        chrome.storage.local.set({ disabledDomains: list }, () => {
+                            // Notify content script
+                            chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+                                if (tabs[0]) {
+                                    chrome.tabs.sendMessage(tabs[0].id, {
+                                        action: 'updateInclusion',
+                                        isIncluded: includeToggle.checked
+                                    });
+                                }
+                            });
+                        });
                         updateStatus(translateToggle.checked, includeToggle.checked);
                     });
                 };

@@ -10,12 +10,12 @@ let periodicTimer = null;
 console.log('TransEn: Content script loaded for', currentDomain);
 
 // Initialize
-chrome.storage.local.get(['translateEnabled', 'bilingualEnabled', 'includedDomains'], (result) => {
-    translateEnabled = result.translateEnabled === true;
+chrome.storage.local.get(['translateEnabled', 'bilingualEnabled', 'disabledDomains'], (result) => {
+    translateEnabled = result.translateEnabled !== false;
     bilingualMode = result.bilingualEnabled === true;
-    const includedDomains = result.includedDomains || [];
+    const disabledDomains = result.disabledDomains || [];
 
-    isIncluded = checkInclusion(currentDomain, includedDomains);
+    isIncluded = !checkInclusion(currentDomain, disabledDomains);
 
     console.log('TransEn: Initial state:', { translateEnabled, bilingualMode, isIncluded, currentDomain });
 
@@ -23,6 +23,8 @@ chrome.storage.local.get(['translateEnabled', 'bilingualEnabled', 'includedDomai
         startTranslation();
         setupObserver();
         startPeriodicCheck();
+        // Only inject UI if enabled and included
+        createFloatingButton();
     }
 });
 
@@ -40,10 +42,12 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
             startTranslation();
             setupObserver();
             startPeriodicCheck();
+            createFloatingButton();
         } else {
             stopTranslation();
             if (observer) observer.disconnect();
             if (periodicTimer) clearInterval(periodicTimer);
+            hideFloatingButton();
         }
     } else if (request.action === 'updateBilingualMode') {
         bilingualMode = request.bilingual;
@@ -57,10 +61,12 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
             startTranslation();
             setupObserver();
             startPeriodicCheck();
+            createFloatingButton();
         } else {
             stopTranslation();
             if (observer) observer.disconnect();
             if (periodicTimer) clearInterval(periodicTimer);
+            hideFloatingButton();
         }
     }
 });
@@ -113,14 +119,14 @@ function startPeriodicCheck() {
                 translateNodes(nodes);
             }
         }
-    }, 3000);
+    }, 5000); // Increased to 5s
 }
 
 async function startTranslation() {
-    console.log('TransEn: Starting full page translation');
     const textNodes = getTextNodes(document.body);
-    console.log('TransEn: Found nodes to translate:', textNodes.length);
-    translateNodes(textNodes);
+    if (textNodes.length > 0) {
+        translateNodes(textNodes);
+    }
 }
 
 async function translateNodes(nodes) {
@@ -130,7 +136,9 @@ async function translateNodes(nodes) {
         return shouldTranslate(node);
     });
 
-    if (validNodes.length === 0) return;
+    if (validNodes.length === 0) {
+        return;
+    }
 
     validNodes.forEach(node => processingNodes.add(node));
 
@@ -142,7 +150,6 @@ async function translateNodes(nodes) {
 
         const currentChunks = batches.slice(i, i + chunkSize);
 
-        // Process chunks sequentially to create "streaming" effect from top to bottom
         for (const batch of currentChunks) {
             if (!translateEnabled || !isIncluded) break;
 
@@ -151,16 +158,13 @@ async function translateNodes(nodes) {
                 const response = await chrome.runtime.sendMessage({ action: 'translateBatch', texts });
                 if (response && response.translations) {
                     applyTranslations(batch, response.translations);
-                } else if (response && response.error) {
-                    console.error('TransEn: Translation error:', response.error);
                 }
             } catch (error) {
-                console.error('TransEn: Message error:', error);
+                // Silent error in production
             } finally {
                 batch.forEach(node => processingNodes.delete(node));
             }
 
-            // Small delay to visually emphasize the streaming effect
             await new Promise(resolve => setTimeout(resolve, 50));
         }
     }
@@ -265,6 +269,7 @@ let lookupIcon = null;
 let lookupPopup = null;
 
 document.addEventListener('mouseup', (e) => {
+    if (!translateEnabled || !isIncluded) return;
     const selection = window.getSelection().toString().trim();
     if (selection && selection.length > 0 && selection.length < 500) {
         showLookupIcon(e.pageX, e.pageY, selection);
@@ -701,6 +706,15 @@ function createFloatingButton() {
     });
 }
 
+function hideFloatingButton() {
+    if (floatingBtn) {
+        floatingBtn.style.display = 'none';
+    }
+    if (floatingPanel) {
+        floatingPanel.style.display = 'none';
+    }
+}
+
 function toggleFloatingPanel() {
     if (floatingPanel) {
         if (floatingPanel.style.display !== 'none') {
@@ -771,11 +785,14 @@ function positionPanel() {
 }
 
 // Initialize floating button when DOM is ready
+// Removed automatic initialization to prevent injection on disabled sites
+/*
 if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', createFloatingButton);
 } else {
     createFloatingButton();
 }
+*/
 
 // Close panel when clicking outside
 document.addEventListener('click', (e) => {
