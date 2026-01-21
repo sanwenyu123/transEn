@@ -21,8 +21,10 @@ chrome.storage.local.get(['translateEnabled', 'bilingualEnabled', 'disabledDomai
 
     if (translateEnabled && isIncluded) {
         startTranslation();
-        setupObserver();
-        startPeriodicCheck();
+        // Second pass after a delay to catch dynamically loaded content
+        setTimeout(startTranslation, 2000);
+        setTimeout(startTranslation, 5000);
+
         // Only inject UI if enabled and included
         createFloatingButton();
     }
@@ -40,13 +42,10 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         bilingualMode = request.bilingual;
         if (translateEnabled && isIncluded) {
             startTranslation();
-            setupObserver();
-            startPeriodicCheck();
+            setTimeout(startTranslation, 2000);
             createFloatingButton();
         } else {
             stopTranslation();
-            if (observer) observer.disconnect();
-            if (periodicTimer) clearInterval(periodicTimer);
             hideFloatingButton();
         }
     } else if (request.action === 'updateBilingualMode') {
@@ -59,68 +58,17 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         isIncluded = request.isIncluded;
         if (translateEnabled && isIncluded) {
             startTranslation();
-            setupObserver();
-            startPeriodicCheck();
+            setTimeout(startTranslation, 2000);
             createFloatingButton();
         } else {
             stopTranslation();
-            if (observer) observer.disconnect();
-            if (periodicTimer) clearInterval(periodicTimer);
             hideFloatingButton();
         }
     }
 });
 
-function setupObserver() {
-    if (observer) observer.disconnect();
-
-    let timeout;
-    observer = new MutationObserver((mutations) => {
-        if (!translateEnabled || !isIncluded) return;
-
-        clearTimeout(timeout);
-        timeout = setTimeout(() => {
-            const nodesToTranslate = [];
-            mutations.forEach(mutation => {
-                if (mutation.type === 'childList') {
-                    mutation.addedNodes.forEach(node => {
-                        if (node.nodeType === Node.ELEMENT_NODE) {
-                            getTextNodes(node).forEach(n => nodesToTranslate.push(n));
-                        } else if (node.nodeType === Node.TEXT_NODE) {
-                            if (shouldTranslate(node)) nodesToTranslate.push(node);
-                        }
-                    });
-                } else if (mutation.type === 'characterData') {
-                    const node = mutation.target;
-                    if (shouldTranslate(node)) nodesToTranslate.push(node);
-                }
-            });
-
-            if (nodesToTranslate.length > 0) {
-                translateNodes(nodesToTranslate);
-            }
-        }, 300);
-    });
-
-    observer.observe(document.body, {
-        childList: true,
-        subtree: true,
-        characterData: true
-    });
-    console.log('TransEn: MutationObserver active');
-}
-
-function startPeriodicCheck() {
-    if (periodicTimer) clearInterval(periodicTimer);
-    periodicTimer = setInterval(() => {
-        if (translateEnabled && isIncluded) {
-            const nodes = getTextNodes(document.body);
-            if (nodes.length > 0) {
-                translateNodes(nodes);
-            }
-        }
-    }, 5000); // Increased to 5s
-}
+// Removed setupObserver and startPeriodicCheck to save API quota and performance
+// Translation now happens only on load or manual trigger
 
 async function startTranslation() {
     const textNodes = getTextNodes(document.body);
