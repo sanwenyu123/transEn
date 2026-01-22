@@ -19,7 +19,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     const userProfile = document.getElementById('userProfile');
     const logoutBtn = document.getElementById('logoutBtn');
     const translateToggle = document.getElementById('translateToggle');
-    const bilingualToggle = document.getElementById('bilingualToggle');
     const includeToggle = document.getElementById('includeToggle');
     const statusMsg = document.getElementById('statusMsg');
     const statusBar = document.querySelector('.status-bar');
@@ -181,12 +180,11 @@ document.addEventListener('DOMContentLoaded', async () => {
             const baseDomain = getBaseDomain(hostname);
             currentDomainEl.textContent = baseDomain;
 
-            chrome.storage.local.get(['disabledDomains', 'translateEnabled', 'bilingualEnabled'], (result) => {
-                const disabledDomains = result.disabledDomains || [];
-                const isIncluded = !checkInclusion(baseDomain, disabledDomains);
+            chrome.storage.local.get(['includedDomains', 'translateEnabled'], (result) => {
+                const includedDomains = result.includedDomains || [];
+                const isIncluded = checkInclusion(baseDomain, includedDomains);
 
                 translateToggle.checked = result.translateEnabled !== false;
-                bilingualToggle.checked = result.bilingualEnabled !== false;
                 includeToggle.checked = isIncluded;
 
                 updateStatus(translateToggle.checked, isIncluded);
@@ -197,8 +195,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                             if (tabs[0]) {
                                 chrome.tabs.sendMessage(tabs[0].id, {
                                     action: 'toggleTranslation',
-                                    enabled: translateToggle.checked,
-                                    bilingual: bilingualToggle.checked
+                                    enabled: translateToggle.checked
                                 });
                             }
                         });
@@ -206,28 +203,17 @@ document.addEventListener('DOMContentLoaded', async () => {
                     updateStatus(translateToggle.checked, includeToggle.checked);
                 };
 
-                bilingualToggle.onchange = () => {
-                    chrome.storage.local.set({ bilingualEnabled: bilingualToggle.checked }, () => {
-                        chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-                            if (tabs[0]) {
-                                chrome.tabs.sendMessage(tabs[0].id, {
-                                    action: 'updateBilingualMode',
-                                    bilingual: bilingualToggle.checked
-                                });
-                            }
-                        });
-                    });
-                };
+
 
                 includeToggle.onchange = () => {
-                    chrome.storage.local.get(['disabledDomains'], (res) => {
-                        let list = res.disabledDomains || [];
+                    chrome.storage.local.get(['includedDomains'], (res) => {
+                        let list = res.includedDomains || [];
                         if (includeToggle.checked) {
-                            list = list.filter(d => d !== baseDomain);
-                        } else {
                             if (!list.includes(baseDomain)) list.push(baseDomain);
+                        } else {
+                            list = list.filter(d => d !== baseDomain);
                         }
-                        chrome.storage.local.set({ disabledDomains: list }, () => {
+                        chrome.storage.local.set({ includedDomains: list }, () => {
                             // Notify content script
                             chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
                                 if (tabs[0]) {

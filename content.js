@@ -1,6 +1,5 @@
 // Global state
 let translateEnabled = false;
-let bilingualMode = false;
 let isIncluded = false;
 let currentDomain = window.location.hostname;
 let observer = null;
@@ -10,18 +9,19 @@ let periodicTimer = null;
 console.log('TransEn: Content script loaded for', currentDomain);
 
 // Initialize
-chrome.storage.local.get(['translateEnabled', 'bilingualEnabled', 'disabledDomains'], (result) => {
+chrome.storage.local.get(['translateEnabled', 'includedDomains'], (result) => {
     translateEnabled = result.translateEnabled !== false;
-    bilingualMode = result.bilingualEnabled === true;
-    const disabledDomains = result.disabledDomains || [];
+    const includedDomains = result.includedDomains || [];
 
-    isIncluded = !checkInclusion(currentDomain, disabledDomains);
+    isIncluded = checkInclusion(currentDomain, includedDomains);
 
-    console.log('TransEn: Initial state:', { translateEnabled, bilingualMode, isIncluded, currentDomain });
+    console.log('TransEn: Initial state:', { translateEnabled, isIncluded, currentDomain });
 
     if (translateEnabled && isIncluded) {
         startTranslation();
-        // Second pass after a delay to catch dynamically loaded content
+        setupObserver();
+
+        // Fallback passes for slow-loading initial content
         setTimeout(startTranslation, 2000);
         setTimeout(startTranslation, 5000);
 
@@ -39,36 +39,66 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     console.log('TransEn: Received message:', request.action);
     if (request.action === 'toggleTranslation') {
         translateEnabled = request.enabled;
-        bilingualMode = request.bilingual;
         if (translateEnabled && isIncluded) {
             startTranslation();
+            setupObserver();
             setTimeout(startTranslation, 2000);
             createFloatingButton();
         } else {
             stopTranslation();
+            if (observer) observer.disconnect();
             hideFloatingButton();
         }
-    } else if (request.action === 'updateBilingualMode') {
-        bilingualMode = request.bilingual;
-        const originals = document.querySelectorAll('.transen-original');
-        originals.forEach(el => {
-            el.style.display = bilingualMode ? 'inline' : 'none';
-        });
     } else if (request.action === 'updateInclusion') {
         isIncluded = request.isIncluded;
         if (translateEnabled && isIncluded) {
             startTranslation();
+            setupObserver();
             setTimeout(startTranslation, 2000);
             createFloatingButton();
         } else {
             stopTranslation();
+            if (observer) observer.disconnect();
             hideFloatingButton();
         }
     }
 });
 
-// Removed setupObserver and startPeriodicCheck to save API quota and performance
-// Translation now happens only on load or manual trigger
+function setupObserver() {
+    if (observer) observer.disconnect();
+
+    let timeout;
+    observer = new MutationObserver((mutations) => {
+        if (!translateEnabled || !isIncluded) return;
+
+        clearTimeout(timeout);
+        timeout = setTimeout(() => {
+            const nodesToTranslate = [];
+            mutations.forEach(mutation => {
+                if (mutation.type === 'childList') {
+                    mutation.addedNodes.forEach(node => {
+                        if (node.nodeType === Node.ELEMENT_NODE) {
+                            getTextNodes(node).forEach(n => nodesToTranslate.push(n));
+                        } else if (node.nodeType === Node.TEXT_NODE) {
+                            if (shouldTranslate(node)) nodesToTranslate.push(node);
+                        }
+                    });
+                }
+            });
+
+            if (nodesToTranslate.length > 0) {
+                translateNodes(nodesToTranslate);
+            }
+        }, 100); // 100ms for "immediate" feel
+    });
+
+    observer.observe(document.body, {
+        childList: true,
+        subtree: true
+    });
+}
+
+// Translation now happens on load, via MutationObserver, or manual trigger
 
 async function startTranslation() {
     const textNodes = getTextNodes(document.body);
@@ -108,7 +138,7 @@ async function translateNodes(nodes) {
                     applyTranslations(batch, response.translations);
                 }
             } catch (error) {
-                // Silent error in production
+                console.error('TransEn: Translation error:', error);
             } finally {
                 batch.forEach(node => processingNodes.delete(node));
             }
@@ -198,12 +228,8 @@ function applyTranslations(nodes, translations) {
             translation.textContent = translations[i];
 
             wrapper.appendChild(original);
-            if (bilingualMode) {
-                wrapper.appendChild(translation);
-            } else {
-                original.style.display = 'none';
-                wrapper.appendChild(translation);
-            }
+            original.style.display = 'none';
+            wrapper.appendChild(translation);
 
             if (node.isConnected) {
                 node.replaceWith(wrapper);
