@@ -138,6 +138,10 @@ class API {
     async lookupWord(text) {
         return this.request('/api/lookup', 'POST', { text });
     }
+
+    async getNotifications() {
+        return this.request('/api/notifications', 'GET');
+    }
 }
 
 // Export instance

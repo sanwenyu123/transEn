@@ -23,6 +23,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     const statusMsg = document.getElementById('statusMsg');
     const statusBar = document.querySelector('.status-bar');
     const currentDomainEl = document.getElementById('currentDomain');
+    const notificationBell = document.getElementById('notificationBell');
+    const notificationBadge = document.getElementById('notificationBadge');
+    const notificationTabBtn = document.getElementById('notificationTabBtn');
+    const notificationList = document.getElementById('notificationList');
 
     // Tabs
     const tabBtns = document.querySelectorAll('.tab-btn');
@@ -47,6 +51,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     // Check Auth State
     checkAuthState();
+
+    // Check Notifications
+    checkNotifications();
 
     // Message Listener
     chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
@@ -130,12 +137,20 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (tabId === 'collection') {
                 authPrompt.classList.add('hidden');
                 loadCollection(true);
+            } else if (tabId === 'notification') {
+                authPrompt.classList.add('hidden');
+                loadNotifications();
             } else {
                 const isLoggedIn = await api.isLoggedIn();
                 if (!isLoggedIn) authPrompt.classList.remove('hidden');
             }
         };
     });
+
+    notificationBell.onclick = () => {
+        notificationTabBtn.classList.remove('hidden');
+        notificationTabBtn.click();
+    };
 
     async function checkAuthState() {
         const username = await api.getUsername();
@@ -202,7 +217,6 @@ document.addEventListener('DOMContentLoaded', async () => {
                     });
                     updateStatus(translateToggle.checked, includeToggle.checked);
                 };
-
 
 
                 includeToggle.onchange = () => {
@@ -362,6 +376,74 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
     };
 
+    async function checkNotifications() {
+        try {
+            const response = await api.getNotifications();
+            const notifications = response.data || [];
+            if (notifications.length === 0) {
+                notificationBell.classList.add('read');
+                notificationBell.classList.remove('unread');
+                notificationBadge.classList.add('hidden');
+                return;
+            }
+
+            chrome.storage.local.get(['lastSeenNotificationId'], (result) => {
+                const lastId = result.lastSeenNotificationId || 0;
+                const hasNew = notifications.some(n => (n.ID || n.id) > lastId);
+                if (hasNew) {
+                    notificationBadge.classList.remove('hidden');
+                    notificationBell.classList.add('unread');
+                    notificationBell.classList.remove('read');
+                } else {
+                    notificationBadge.classList.add('hidden');
+                    notificationBell.classList.add('read');
+                    notificationBell.classList.remove('unread');
+                }
+            });
+        } catch (e) {
+            console.error('TransEn: checkNotifications error:', e);
+        }
+    }
+
+    async function loadNotifications() {
+        notificationList.innerHTML = '<p class="empty-msg">加载中...</p>';
+        try {
+            const response = await api.getNotifications();
+            const allNotifications = response.data || [];
+
+            chrome.storage.local.get(['lastSeenNotificationId'], (result) => {
+                const lastId = result.lastSeenNotificationId || 0;
+                // Only show unread notifications
+                const unreadNotifications = allNotifications.filter(n => (n.ID || n.id) > lastId);
+
+                if (unreadNotifications.length === 0) {
+                    notificationList.innerHTML = '<p class="empty-msg">暂无新通知</p>';
+                    return;
+                }
+
+                const html = unreadNotifications.map(n => `
+                    <div class="notification-item">
+                        <h3>${n.title}</h3>
+                        <p>${n.content}</p>
+                        <span class="notification-time">${new Date(n.CreatedAt || n.created_at).toLocaleString()}</span>
+                    </div>
+                `).join('');
+
+                notificationList.innerHTML = html;
+
+                // Mark as read
+                const maxId = Math.max(...allNotifications.map(n => n.ID || n.id));
+                chrome.storage.local.set({ lastSeenNotificationId: maxId });
+                notificationBadge.classList.add('hidden');
+                notificationBell.classList.add('read');
+                notificationBell.classList.remove('unread');
+            });
+
+        } catch (err) {
+            notificationList.innerHTML = '<p class="empty-msg">加载失败</p>';
+        }
+    }
+
     function updateStatus(enabled, included) {
         if (!enabled) {
             statusMsg.textContent = '翻译已关闭';
@@ -374,7 +456,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             statusBar.style.borderColor = 'rgba(244, 63, 94, 0.2)';
             statusMsg.style.color = '#f43f5e';
         } else {
-            statusMsg.textContent = '正在翻译网页...';
+            statusMsg.textContent = '当前网站已开启翻译';
             statusBar.style.background = 'rgba(16, 185, 129, 0.1)';
             statusBar.style.borderColor = 'rgba(16, 185, 129, 0.2)';
             statusMsg.style.color = '#10b981';

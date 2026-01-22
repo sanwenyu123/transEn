@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "TransEn - English Immersion",
+  "name": "TransToEN - English Immersion Learning",
   "version": "1.0.0",
   "description": "Transform your web browsing into an English learning experience.",
   "permissions": [
@@ -15,7 +15,7 @@
     "https://dict.youdao.com/*",
     "https://api.dictionaryapi.dev/*",
     "https://translate.google.com/*",
-    "http://localhost:8080/*"
+    "https://api-toen.huage-ai.cn/*"
   ],
   "action": {
     "default_popup": "popup.html",

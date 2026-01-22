@@ -2,7 +2,7 @@
 // IMPORTANT: Keep your API keys secret!
 const CONFIG = {
     // Backend API URL
-    API_BASE_URL: 'http://localhost:8080',
+    API_BASE_URL: 'https://api-toen.huage-ai.cn',
 
     // Google Translate Free API is used by default and doesn't require a key.
 
